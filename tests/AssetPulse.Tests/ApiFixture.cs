@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.SqlClient;
 using Xunit;
@@ -43,16 +44,20 @@ public sealed class ApiFixture : IAsyncLifetime
         if (!Available) return;
 
         var cs = new SqlConnectionStringBuilder(ServerConnection) { InitialCatalog = _database }.ConnectionString;
-        Environment.SetEnvironmentVariable("ConnectionStrings__Default", cs);
-        Environment.SetEnvironmentVariable("Jwt__Secret", "test-only-secret-test-only-secret-1234567890");
-        Environment.SetEnvironmentVariable("Seed__AdminPassword", AdminPassword);
-        Environment.SetEnvironmentVariable("Seed__OperatorPassword", OperatorPassword);
-        Environment.SetEnvironmentVariable("Seed__DemoData", "false");
-        Environment.SetEnvironmentVariable("AssetPulse__MaxRawSeriesPoints", "50"); // ham seri sınırı testi için küçük tutulur
 
         // Sunucu günlükleri bellekte toplanır; beklenmeyen bir yanıtta hata mesajına eklenir.
         Console.SetOut(TextWriter.Synchronized(ServerLog));
-        _factory = new WebApplicationFactory<Program>();
+        // Ayarlar ortam değişkeniyle değil her uygulama örneğine ayrı verilir: test sınıfları paralel çalışır,
+        // süreç genelindeki değişkenler bir sınıfın diğerinin veritabanına bağlanmasına yol açar.
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
+        {
+            host.UseSetting("ConnectionStrings:Default", cs);
+            host.UseSetting("Jwt:Secret", "test-only-secret-test-only-secret-1234567890");
+            host.UseSetting("Seed:AdminPassword", AdminPassword);
+            host.UseSetting("Seed:OperatorPassword", OperatorPassword);
+            host.UseSetting("Seed:DemoData", "false");
+            host.UseSetting("AssetPulse:MaxRawSeriesPoints", "50"); // ham seri sınırı testi için küçük tutulur
+        });
         Anonymous = _factory.CreateClient();
         Admin = await LoginAsync("admin", AdminPassword);
         Operator = await LoginAsync("operator", OperatorPassword);
