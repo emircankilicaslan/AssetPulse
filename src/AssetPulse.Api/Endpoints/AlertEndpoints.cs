@@ -87,7 +87,7 @@ public static class AlertEndpoints
             {
                 var fleet = await AssetEndpoints.Fleet(assets, options.Value, clock, ct);
                 var counts = await alerts.OpenCountsAsync(ct);
-                var latest = await alerts.ListAsync(new AlertFilter(null, true, null, null), 1, 5, ct);
+                var latest = await alerts.ListAsync(new AlertFilter(null, true, null, null, ActiveAssetsOnly: true), 1, 5, ct);
                 return Results.Ok(new
                 {
                     assets = new

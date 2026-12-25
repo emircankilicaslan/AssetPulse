@@ -193,6 +193,27 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     }
 
     [SqlFact]
+    public async Task Pasife_alinan_varligin_acik_alarmi_panel_sayaclarinda_gorunmez()
+    {
+        async Task<(int Open, int Latest)> Panel(int assetId)
+        {
+            var body = await Body(await api.Operator.GetAsync("/api/dashboard"));
+            return (body.GetProperty("openAlerts").EnumerateObject().Sum(p => p.Value.GetInt32()),
+                body.GetProperty("latestOpenAlerts").EnumerateArray().Count(a => a.GetProperty("assetId").GetInt32() == assetId));
+        }
+
+        var (assetId, key, _) = await CreateAssetWithRuleAsync(consecutive: 1);
+        await api.Device(key).PostAsJsonAsync("/api/readings", new { readings = new[] { Reading("temp", DateTime.UtcNow.AddMinutes(-1), 99) } });
+        var once = await Panel(assetId);
+        Assert.Equal(1, once.Latest);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await api.Admin.PostAsync($"/api/assets/{assetId}/deactivate", null)).StatusCode);
+        var sonra = await Panel(assetId);
+        Assert.Equal(once.Open - 1, sonra.Open);
+        Assert.Equal(0, sonra.Latest);
+    }
+
+    [SqlFact]
     public async Task Operator_pasife_alamaz_olmayan_varlik_404_doner()
     {
         var (assetId, _, _) = await CreateAssetWithRuleAsync();
